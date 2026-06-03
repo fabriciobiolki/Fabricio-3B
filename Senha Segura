@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Medidor de Força de Senha</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+
+        .card {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 400px;
+        }
+
+        h2 {
+            margin-top: 0;
+            color: #333;
+            text-align: center;
+        }
+
+        .input-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            color: #666;
+            font-weight: 600;
+        }
+
+        input[type="password"] {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            font-size: 16px;
+            box-sizing: border-box;
+            transition: border-color 0.3s;
+        }
+
+        input[type="password"]:focus {
+            border-color: #007bff;
+            outline: none;
+        }
+
+        /* Barra de força */
+        .strength-meter {
+            height: 8px;
+            background-color: #e0e0e0;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-bottom: 5px;
+            margin-top: 15px;
+        }
+
+        .strength-bar {
+            height: 100%;
+            width: 0%;
+            transition: width 0.4s ease, background-color 0.4s ease;
+        }
+
+        /* Texto do status */
+        .strength-text {
+            font-weight: bold;
+            font-size: 14px;
+            text-align: right;
+            margin-bottom: 15px;
+            height: 20px;
+        }
+
+        /* Requisitos adicionais */
+        .requirements {
+            margin-top: 15px;
+            padding: 0;
+            list-style: none;
+            font-size: 14px;
+        }
+
+        .requirements li {
+            margin-bottom: 5px;
+            color: #888;
+            transition: color 0.3s;
+        }
+
+        /* Ícones simples usando pure text antes do requisito */
+        .requirements li::before {
+            content: "○ ";
+            font-weight: bold;
+        }
+
+        .requirements li.valid {
+            color: #26d07c;
+        }
+        .requirements li.valid::before {
+            content: "✓ ";
+        }
+
+        .requirements li.invalid {
+            color: #ff4d4d;
+        }
+        .requirements li.invalid::before {
+            content: "✕ ";
+        }
+
+        /* Cores dos Status da Barra */
+        .muito-fraca { width: 16.66%; background-color: #ff4d4d; color: #ff4d4d; }
+        .fraca { width: 33.33%; background-color: #ff944d; color: #ff944d; }
+        .boa { width: 50%; background-color: #ffd11a; color: #b38f00; }
+        .muito-boa { width: 66.66%; background-color: #26d07c; color: #26d07c; }
+        .excelente { width: 83.33%; background-color: #0e9f6e; color: #0e9f6e; }
+        .impossivel { width: 100%; background-color: #0066ff; color: #0066ff; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h2>Crie sua Senha</h2>
+    <div class="input-group">
+        <label for="password">Senha</label>
+        <input type="password" id="password" placeholder="Digite sua senha...">
+    </div>
+
+    <div class="strength-meter">
+        <div id="strength-bar" class="strength-bar"></div>
+    </div>
+    <div id="strength-text" class="strength-text"></div>
+
+    <ul class="requirements">
+        <li id="req-length">Pelo menos 8 caracteres</li>
+        <li id="req-upper">Uma letra maiúscula</li>
+        <li id="req-lower">Uma letra minúscula</li>
+        <li id="req-number">Um número</li>
+        <li id="req-special">Um caractere especial (@, $, !, etc.)</li>
+        <li id="req-extra">Mais de 12 caracteres (Ultra Segura)</li>
+    </ul>
+</div>
+
+<script>
+    const passwordInput = document.getElementById('password');
+    const strengthBar = document.getElementById('strength-bar');
+    const strengthText = document.getElementById('strength-text');
+
+    const requirements = {
+        length: { regex: /.{8,}/, element: document.getElementById('req-length') },
+        upper: { regex: /[A-Z]/, element: document.getElementById('req-upper') },
+        lower: { regex: /[a-z]/, element: document.getElementById('req-lower') },
+        number: { regex: /[0-9]/, element: document.getElementById('req-number') },
+        special: { regex: /[^A-Za-z0-9]/, element: document.getElementById('req-special') },
+        extra: { regex: /.{13,}/, element: document.getElementById('req-extra') }
+    };
+
+    const classes = ['muito-fraca', 'fraca', 'boa', 'muito-boa', 'excelente', 'impossivel'];
+    const textos = ['Muito Fraca', 'Fraca', 'Boa', 'Muito Boa', 'Excelente', 'Inquebrável!'];
+
+    passwordInput.addEventListener('input', () => {
+        const password = passwordInput.value;
+        let score = 0;
+
+        if (password.length === 0) {
+            strengthBar.className = 'strength-bar';
+            strengthBar.style.width = '0%';
+            strengthText.textContent = '';
+            
+            // Limpa as classes de requisitos se o campo estiver vazio
+            for (const key in requirements) {
+                requirements[key].element.className = '';
+            }
+            return;
+        }
+
+        // Testa cada requisito técnico
+        for (const key in requirements) {
+            const isValid = requirements[key].regex.test(password);
+            if (isValid) {
+                requirements[key].element.className = 'valid';
+                score++;
+            } else {
+                requirements[key].element.className = 'invalid';
+            }
+        }
+
+        // Mapeia a pontuação (1 a 6) para o índice do array (0 a 5)
+        const index = Math.max(0, score - 1);
+
+        // Atualiza a barra de força aplicando a classe correta do seu CSS
+        strengthBar.className = `strength-bar ${classes[index]}`;
+        
+        // Atualiza o texto com a cor correspondente
+        strengthText.textContent = textos[index];
+        strengthText.className = `strength-text ${classes[index]}`;
+    });
+</script>
+
+</body>
+</html>
